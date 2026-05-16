@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SheepWatch AI - Dashboard Temps Réel</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(17, 25, 40, 0.75);
+            --accent-color: #38bdf8;
+            --accent-grad: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+            --text-primary: #ffffff;
+            --text-secondary: #94a3b8;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --glass-border: rgba(255, 255, 255, 0.08);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-color);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.15) 0, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(129, 140, 248, 0.15) 0, transparent 50%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+        header h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            background: var(--accent-grad);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .nav-links {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-top: 1.5rem;
+        }
+        .nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0.6rem 1.2rem;
+            border-radius: 12px;
+            transition: all 0.3s;
+            border: 1px solid transparent;
+        }
+        .nav-link:hover {
+            color: var(--accent-color);
+            background: rgba(56, 189, 248, 0.05);
+        }
+        .nav-link.active {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--glass-border);
+        }
+
+        .config-panel {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            padding: 1.5rem;
+            border-radius: 24px;
+            margin-bottom: 2rem;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .config-panel input {
+            flex-grow: 1;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--glass-border);
+            padding: 1rem 1.5rem;
+            border-radius: 14px;
+            color: white;
+            font-family: inherit;
+            outline: none;
+        }
+        .config-panel button {
+            background: var(--accent-grad);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 2rem;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+
+        .view-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 28px;
+            overflow: hidden;
+            transition: transform 0.3s;
+        }
+        .card-header {
+            padding: 1.2rem 1.5rem;
+            background: rgba(255, 255, 255, 0.03);
+            border-bottom: 1px solid var(--glass-border);
+            font-weight: 700;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .video-container {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+            position: relative;
+        }
+        .video-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .stat-item {
+            background: rgba(255, 255, 255, 0.03);
+            padding: 1rem;
+            border-radius: 16px;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        td, th {
+            padding: 1.2rem 1.5rem;
+            text-align: left;
+            border-bottom: 1px solid var(--glass-border);
+        }
+        th { color: var(--text-secondary); font-size: 0.8rem; }
+
+        .id-badge {
+            background: rgba(56, 189, 248, 0.1);
+            color: var(--accent-color);
+            padding: 0.4rem 0.8rem;
+            border-radius: 8px;
+            font-weight: 700;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        .status-mange { background: var(--warning); box-shadow: 0 0 10px var(--warning); }
+        .status-actif { background: var(--success); box-shadow: 0 0 10px var(--success); }
+        .status-immobile { background: var(--danger); box-shadow: 0 0 10px var(--danger); }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: var(--glass-border); border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1><span class="material-icons" style="font-size: 3rem;">pets</span> SheepWatch AI</h1>
+        <div class="nav-links">
+            <a href="/" class="nav-link active"><span class="material-icons">dashboard</span> Live Dashboard</a>
+            <a href="/precision" class="nav-link"><span class="material-icons">biotech</span> Precision Mode</a>
+        </div>
+    </header>
+
+    <div class="config-panel">
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <span class="material-icons" style="color: var(--accent-color)">videocam</span>
+            <input type="text" id="sourceInput" value="data/Sheep Barn Cam Live-z7V0L3P0W1g.mp4">
+            <button onclick="updateSource()">
+                <span class="material-icons">refresh</span> Update
+            </button>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="main-content">
+            <div class="view-card">
+                <div class="card-header"><span class="material-icons">settings_input_svideo</span> Raw Feed</div>
+                <div class="video-container">
+                    <img id="feed_raw" src="/video_feed_raw">
+                </div>
+            </div>
+            <div class="view-card">
+                <div class="card-header"><span class="material-icons">psychology</span> AI Detection</div>
+                <div class="video-container">
+                    <img id="feed_annot" src="/video_feed_annot">
+                </div>
+            </div>
+            <div class="view-card" style="grid-column: span 2;">
+                <div class="card-header"><span class="material-icons">list</span> Individual Tracking</div>
+                <div style="max-height: 500px; overflow-y: auto;">
+                    <table id="statsTable">
+                        <thead>
+                            <tr>
+                                <th>Sheep ID</th>
+                                <th>State</th>
+                                <th>Mange (s)</th>
+                                <th>Actif (s)</th>
+                                <th>Immobile (s)</th>
+                                <th>Total Obs.</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="view-card">
+                <div class="card-header"><span class="material-icons">donut_large</span> Behavior Split</div>
+                <div style="padding: 2rem; height: 350px;">
+                    <canvas id="behaviorChart"></canvas>
+                </div>
+            </div>
+            <div class="view-card">
+                <div class="card-header"><span class="material-icons">info</span> System Status</div>
+                <div style="padding: 1.5rem;">
+                    <div class="stat-item">
+                        <span>YOLOv8 Engine</span>
+                        <span style="color: var(--success)">Active</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>Tracker</span>
+                        <span style="color: var(--accent-color)">BoTSORT</span>
+                    </div>
+                    <div class="stat-item" style="flex-direction: column; align-items: flex-start; gap: 5px;">
+                        <span style="font-size: 0.8rem; color: var(--text-secondary)">Moteur Hybride (Temps Réel)</span>
+                        <div style="font-size: 0.75rem; display: flex; flex-direction: column; gap: 2px;">
+                            <span style="color: var(--accent-color)">• Modèle : YOLOv8 Segmentation</span>
+                            <span style="color: var(--accent-color)">• Mouvement : Soustraction de Fond</span>
+                            <span style="color: var(--accent-color)">• Position : Analyse Bounding Box</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('behaviorChart').getContext('2d');
+        const behaviorChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Active', 'Eating', 'Immobile'],
+                datasets: [{
+                    data: [0, 0, 0],
+                    backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
+                    borderColor: 'transparent'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8' } } }
+            }
+        });
+
+        async function updateStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const data = await response.json();
+                
+                behaviorChart.data.datasets[0].data = [
+                    data.counts.ACTIF || 0,
+                    data.counts.MANGE || 0,
+                    data.counts.IMMOBILE || 0
+                ];
+                behaviorChart.update();
+
+                const tbody = document.querySelector('#statsTable tbody');
+                tbody.innerHTML = data.details.map(s => `
+                    <tr>
+                        <td><span class="id-badge">#${s.id}</span></td>
+                        <td>
+                            <div class="status-dot status-${s.state.toLowerCase()}"></div>
+                            <span style="font-weight: 600;">${s.state}</span>
+                        </td>
+                        <td style="color: var(--warning); font-weight: 600;">${s.mange_time}</td>
+                        <td style="color: var(--success); font-weight: 600;">${s.actif_time}</td>
+                        <td style="color: var(--danger); font-weight: 600;">${s.immobile_time}</td>
+                        <td style="color: var(--accent-color); font-weight: 700;">${s.duration}s</td>
+                    </tr>
+                `).join('');
+            } catch (e) { console.error(e); }
+        }
+
+        async function updateSource() {
+            const source = document.getElementById('sourceInput').value;
+            await fetch('/api/source', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ source: source })
+            });
+            setTimeout(() => {
+                document.getElementById('feed_raw').src = '/video_feed_raw?t=' + Date.now();
+                document.getElementById('feed_annot').src = '/video_feed_annot?t=' + Date.now();
+            }, 1000);
+        }
+
+        setInterval(updateStats, 1000);
+    </script>
+</body>
+</html>

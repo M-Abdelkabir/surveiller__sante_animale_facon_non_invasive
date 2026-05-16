@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SheepWatch AI - Mode Haute Précision</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: rgba(17, 25, 40, 0.75);
+            --accent-color: #38bdf8;
+            --accent-grad: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+            --text-primary: #ffffff;
+            --text-secondary: #94a3b8;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --glass-border: rgba(255, 255, 255, 0.08);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-color);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.15) 0, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(129, 140, 248, 0.15) 0, transparent 50%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+        header h1 {
+            font-size: 3rem;
+            font-weight: 700;
+            background: var(--accent-grad);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .nav-links {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            margin-top: 1.5rem;
+        }
+        .nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0.6rem 1.2rem;
+            border-radius: 12px;
+            transition: all 0.3s;
+            border: 1px solid transparent;
+        }
+        .nav-link:hover {
+            color: var(--accent-color);
+            background: rgba(56, 189, 248, 0.05);
+        }
+        .nav-link.active {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--glass-border);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 2rem;
+            max-width: 1700px;
+            margin: 0 auto;
+        }
+
+        .view-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--glass-border);
+            border-radius: 32px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+        }
+        .video-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        canvas#trajectoryCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .card-header {
+            padding: 1.2rem 1.5rem;
+            background: rgba(255, 255, 255, 0.03);
+            border-bottom: 1px solid var(--glass-border);
+            font-weight: 700;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .controls {
+            padding: 1.5rem;
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.02);
+            border-top: 1px solid var(--glass-border);
+        }
+        .btn {
+            padding: 0.8rem 1.8rem;
+            border-radius: 16px;
+            border: none;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+        }
+        .btn-primary { background: var(--accent-grad); color: white; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.3); }
+        .btn-danger { background: rgba(239, 68, 68, 0.1); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.2); }
+        .btn-success { background: rgba(16, 185, 129, 0.1); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.2); }
+        .btn:hover:not(:disabled) { transform: translateY(-3px); }
+        .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .toolbar {
+            display: flex;
+            gap: 0.8rem;
+            margin-bottom: 1.5rem;
+        }
+        .toggle-btn {
+            padding: 0.6rem 1.2rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+        }
+        .toggle-btn.active {
+            background: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.8rem 1rem;
+            border-radius: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+            margin-bottom: 0.4rem;
+        }
+        .legend-item:hover { background: rgba(255, 255, 255, 0.05); }
+        .legend-item.selected { 
+            background: rgba(56, 189, 248, 0.1); 
+            border-color: rgba(56, 189, 248, 0.3); 
+        }
+        .legend-item.dimmed { opacity: 0.3; }
+
+        .id-badge {
+            background: rgba(56, 189, 248, 0.1);
+            color: var(--accent-color);
+            padding: 0.4rem 0.8rem;
+            border-radius: 8px;
+            font-weight: 700;
+        }
+
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; padding: 1.2rem 1.5rem; color: var(--text-secondary); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid var(--glass-border); }
+        td { padding: 1.2rem 1.5rem; border-bottom: 1px solid rgba(255, 255, 255, 0.02); }
+
+        .progress-bar-bg { width: 100%; height: 10px; background: rgba(0, 0, 0, 0.3); border-radius: 5px; overflow: hidden; margin-top: 1rem; }
+        .progress-bar-fill { width: 0%; height: 100%; background: var(--accent-grad); transition: width 0.3s; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1><span class="material-icons" style="font-size: 3rem;">biotech</span> Precision Mode</h1>
+        <div class="nav-links">
+            <a href="/" class="nav-link"><span class="material-icons">dashboard</span> Live Dashboard</a>
+            <a href="/precision" class="nav-link active"><span class="material-icons">biotech</span> Precision Mode</a>
+        </div>
+    </header>
+
+    <div class="main-grid">
+        <div class="left-col">
+            <div class="view-card">
+                <div class="card-header"><span class="material-icons">map</span> Carte des Trajectoires Haute Précision</div>
+                <div class="video-container">
+                    <img id="bg_map" src="/api/batch/background">
+                    <canvas id="trajectoryCanvas"></canvas>
+                </div>
+                <div class="controls">
+                    <button id="startBtn" class="btn btn-primary" onclick="startAnalysis()">
+                        <span class="material-icons">play_arrow</span> Lancer l'Analyse
+                    </button>
+                    <button id="stopBtn" class="btn btn-danger" onclick="stopAnalysis()" disabled>
+                        <span class="material-icons">stop</span> Arrêter
+                    </button>
+                    <button class="btn btn-success" onclick="window.location='/api/batch/export'">
+                        <span class="material-icons">file_download</span> Exporter CSV
+                    </button>
+                    <div style="flex-grow: 1;"></div>
+                    <div id="statusLabel" style="color: var(--text-secondary); font-size: 0.9rem; font-weight: 600;">
+                        Statut: <span id="statusTxt" style="color: var(--success)">PRÊT</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="view-card" style="margin-top: 2rem;">
+                <div class="card-header"><span class="material-icons">table_view</span> Statistiques Individuelles Cumulées</div>
+                <div style="max-height: 500px; overflow-y: auto;">
+                    <table id="batchTable">
+                        <thead>
+                            <tr>
+                                <th>Mouton ID</th>
+                                <th>Manger</th>
+                                <th>Actif</th>
+                                <th>Immobile</th>
+                                <th>Total</th>
+                                <th>Ratio Surf.</th>
+                                <th>Vitesse Max</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="view-card" style="padding: 1.5rem;">
+                <h3 style="color: var(--accent-color); font-size: 1.1rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 8px;">
+                    <span class="material-icons">history</span> Progression
+                </h3>
+                <p id="framesTxt" style="font-size: 0.9rem; color: var(--text-secondary)">Frames traitées: 0</p>
+                <div class="progress-bar-bg">
+                    <div id="progressBar" class="progress-bar-fill"></div>
+                </div>
+            </div>
+
+            <div class="view-card" style="margin-top: 2rem; padding: 1.5rem;">
+                <h3 style="color: var(--accent-color); font-size: 1.1rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 8px;">
+                    <span class="material-icons">info</span> Méthodes Classiques Utilisées
+                </h3>
+                <div style="font-size: 0.85rem; color: var(--text-secondary);">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 0.6rem;">
+                        <span class="material-icons" style="font-size: 1.2rem; color: var(--accent-color);">content_cut</span>
+                        <span><b>Segmentation :</b> GrabCut Algorithm</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 0.6rem;">
+                        <span class="material-icons" style="font-size: 1.2rem; color: var(--accent-color);">grain</span>
+                        <span><b>Post-Traitement :</b> Morphologie Mathématique</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 0.6rem;">
+                        <span class="material-icons" style="font-size: 1.2rem; color: var(--accent-color);">aspect_ratio</span>
+                        <span><b>Analyse :</b> Ratio de Surface Pixélique</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="material-icons" style="font-size: 1.2rem; color: var(--accent-color);">timeline</span>
+                        <span><b>Trajectoires :</b> Interpolation Linéaire</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="view-card" style="margin-top: 2rem; padding: 1.5rem;">
+                <h3 style="color: var(--accent-color); font-size: 1.1rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 8px;">
+                    <span class="material-icons">legend_toggle</span> Légende Interactive
+                </h3>
+                <div class="toolbar">
+                    <button id="heatmapBtn" class="toggle-btn" onclick="toggleHeatmap()">
+                        <span class="material-icons">wb_sunny</span> Heatmap
+                    </button>
+                    <button class="toggle-btn" onclick="selectedSheepId=null; pollBatch()">
+                        <span class="material-icons">clear_all</span> Tout voir
+                    </button>
+                </div>
+                <div id="trajectoryLegend"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('trajectoryCanvas');
+        const ctx = canvas.getContext('2d');
+        let sheepColors = {};
+        let selectedSheepId = null;
+        let heatmapMode = false;
+
+        function idColor(idx) {
+            if (sheepColors[idx]) return sheepColors[idx];
+            const h = (idx * 137) % 360;
+            const color = `hsl(${h}, 70%, 60%)`;
+            sheepColors[idx] = color;
+            return color;
+        }
+
+        function toggleHeatmap() {
+            heatmapMode = !heatmapMode;
+            document.getElementById('heatmapBtn').classList.toggle('active', heatmapMode);
+            pollBatch();
+        }
+
+        async function startAnalysis() {
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('statusTxt').innerText = "ANALYSE EN COURS";
+            document.getElementById('statusTxt').style.color = "var(--warning)";
+
+            await fetch('/api/batch/start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ n_frames: 0, step: 4 })
+            });
+
+            setTimeout(() => {
+                document.getElementById('bg_map').src = '/api/batch/background?t=' + Date.now();
+            }, 1000);
+
+            pollBatch();
+        }
+
+        async function stopAnalysis() {
+            await fetch('/api/batch/stop', { method: 'POST' });
+        }
+
+        async function pollBatch() {
+            const response = await fetch('/api/batch/status');
+            const data = await response.json();
+
+            document.getElementById('framesTxt').innerText = `Frames traitées: ${data.current}`;
+            document.getElementById('progressBar').style.width = data.progress + '%';
+
+            const tbody = document.querySelector('#batchTable tbody');
+            const legend = document.getElementById('trajectoryLegend');
+            tbody.innerHTML = '';
+            legend.innerHTML = '';
+
+            const img = document.getElementById('bg_map');
+            canvas.width = img.clientWidth;
+            canvas.height = img.clientHeight;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            data.summary.forEach(s => {
+                const color = idColor(s.id);
+                const isSelected = selectedSheepId === s.id;
+                const isDimmed = selectedSheepId !== null && !isSelected;
+                
+                const row = `
+                    <tr style="cursor: pointer; ${isSelected ? 'background: rgba(56, 189, 248, 0.05)' : ''}" onclick="selectedSheepId=${s.id}; pollBatch()">
+                        <td><span class="id-badge" style="background: ${color}22; color: ${color}">#${s.id}</span></td>
+                        <td style="color: var(--warning); font-weight: 600;">${s.mange_t}s</td>
+                        <td style="color: var(--success); font-weight: 600;">${s.actif_t}s</td>
+                        <td style="color: var(--danger); font-weight: 600;">${s.immobile_t}s</td>
+                        <td style="font-weight: 700;">${s.total_t}s</td>
+                        <td>${s.avg_ratio}%</td>
+                        <td style="color: var(--accent-color); font-weight: 600;">${s.max_speed} <small>px/s</small></td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+
+                const legendItem = document.createElement('div');
+                legendItem.className = `legend-item ${isSelected ? 'selected' : ''} ${isDimmed ? 'dimmed' : ''}`;
+                legendItem.onclick = () => { selectedSheepId = isSelected ? null : s.id; pollBatch(); };
+                legendItem.innerHTML = `
+                    <div style="width: 14px; height: 14px; background: ${color}; border-radius: 4px; box-shadow: 0 0 10px ${color}66"></div>
+                    <span style="font-weight: 600; font-size: 0.9rem;">Mouton #${s.id}</span>
+                    <div style="flex-grow: 1"></div>
+                    <span style="font-size: 0.7rem; color: var(--text-secondary)">${s.total_t}s</span>
+                `;
+                legend.appendChild(legendItem);
+
+                if (s.trajectory && s.trajectory.length > 1) {
+                    ctx.save();
+                    if (isDimmed) ctx.globalAlpha = 0.15;
+                    
+                    if (heatmapMode) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = color;
+                        ctx.lineWidth = 15;
+                        ctx.lineJoin = 'round';
+                        ctx.lineCap = 'round';
+                        ctx.shadowBlur = 10;
+                        ctx.shadowColor = color;
+                        ctx.globalAlpha = isDimmed ? 0.05 : 0.3;
+                        s.trajectory.forEach((p, idx) => {
+                            const x = (p[0] / img.naturalWidth) * canvas.width;
+                            const y = (p[1] / img.naturalHeight) * canvas.height;
+                            if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                        });
+                        ctx.stroke();
+                    } else {
+                        ctx.beginPath();
+                        ctx.strokeStyle = color;
+                        ctx.lineWidth = isSelected ? 4 : 2;
+                        ctx.lineJoin = 'round';
+                        ctx.lineCap = 'round';
+                        if (isSelected) { ctx.shadowBlur = 8; ctx.shadowColor = color; }
+                        s.trajectory.forEach((p, idx) => {
+                            const x = (p[0] / img.naturalWidth) * canvas.width;
+                            const y = (p[1] / img.naturalHeight) * canvas.height;
+                            if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                        });
+                        ctx.stroke();
+                        const last = s.trajectory[s.trajectory.length - 1];
+                        const lx = (last[0] / img.naturalWidth) * canvas.width;
+                        const ly = (last[1] / img.naturalHeight) * canvas.height;
+                        ctx.fillStyle = color;
+                        ctx.beginPath();
+                        ctx.arc(lx, ly, isSelected ? 7 : 5, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.strokeStyle = "white";
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+            });
+
+            if (data.running) {
+                setTimeout(pollBatch, 1500);
+            } else {
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+                document.getElementById('statusTxt').innerText = "ARRÊTÉ";
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+ultralytics>=8.0.0
+boxmot>=10.0.1
+flask==3.0.0
+opencv-python==4.8.1.78
+numpy==1.24.3
+yt-dlp==2023.12.30
+jupyterlab
+scikit-image==0.22.0
