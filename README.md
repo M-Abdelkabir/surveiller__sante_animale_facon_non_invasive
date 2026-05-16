@@ -1,15 +1,15 @@
-# 🐑 SheepWatch AI - Surveillance Santé Animale
+# SheepWatch AI - Surveillance Santé Animale
 
 Système de surveillance non-invasive et analyse comportementale des moutons en quasi temps réel, basé sur YOLOv8-seg, BoT-SORT et MOG2.
 
-## 🚀 Fonctionnalités du MVP
+## Fonctionnalités du MVP
 - **Suivi Multi-Objets** : Identification unique persistante via BoT-SORT.
 - **Analyse Comportementale** : Classification automatique (Actif, Mange, Immobile) basée sur le mouvement et la géométrie.
 - **Interface Premium** : Dashboard web moderne avec flux vidéo haute performance.
 - **Mise à jour Dynamique** : Changez de source vidéo (Fichier, Webcam, YouTube) directement depuis l'interface sans redémarrage.
 - **Pipeline Hybride** : Combine Deep Learning (segmentation) et Vision Classique (mouvement).
 
-## 🛠️ Installation et Lancement
+## Installation et Lancement
 
 ### Localement
 1. **Prérequis** : Python 3.10+
@@ -30,7 +30,7 @@ docker-compose up --build
 - **Dashboard** : [http://localhost:5000](http://localhost:5000)
 - **Jupyter Lab** : [http://localhost:8888](http://localhost:8888)
 
-## 📁 Structure du Projet
+## Structure du Projet
 - `app.py` : Serveur Flask et coeur du traitement vidéo.
 - `templates/` : Dashboard web (design premium).
 - `notebooks/` : Expérimentations et reproduction du MVP.
@@ -39,7 +39,7 @@ docker-compose up --build
     - `behavior_analysis_deep_dive.ipynb` : Analyse approfondie des seuils.
 - `requirements.txt` : Liste des dépendances.
 
-## ⚙️ Configuration
+## Configuration
 Utilisez le **Panneau de Configuration** sur le dashboard pour changer la source :
 - **Fichier local** : `sheep.mp4`
 - **Webcam** : `0`
