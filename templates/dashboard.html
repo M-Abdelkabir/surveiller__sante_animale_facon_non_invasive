@@ -210,6 +210,44 @@
 
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-thumb { background: var(--glass-border); border-radius: 10px; }
+
+        .zone-controls {
+            padding: 1rem;
+            display: flex;
+            gap: 0.8rem;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.02);
+            border-top: 1px solid var(--glass-border);
+        }
+        .btn-zone {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-secondary);
+            border: 1px solid var(--glass-border);
+            padding: 0.6rem 1.2rem;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.3s;
+            font-family: inherit;
+        }
+        .btn-zone:hover:not(:disabled) {
+            transform: translateY(-2px);
+            color: var(--text-primary);
+        }
+        .btn-zone:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        .btn-zone-active {
+            background: var(--accent-color) !important;
+            color: white !important;
+            border-color: var(--accent-color) !important;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+        }
     </style>
 </head>
 <body>
@@ -237,6 +275,21 @@
                 <div class="card-header"><span class="material-icons">settings_input_svideo</span> Raw Feed</div>
                 <div class="video-container">
                     <img id="feed_raw" src="/video_feed_raw">
+                    <canvas id="zoneCanvas" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10;"></canvas>
+                </div>
+                <div class="zone-controls">
+                    <button id="btnDrawZone" class="btn-zone" onclick="toggleDrawMode()">
+                        <span class="material-icons">edit</span> Dessiner Zone
+                    </button>
+                    <button id="btnSaveZone" class="btn-zone" onclick="saveCurrentZone()" disabled>
+                        <span class="material-icons">save</span> Enregistrer
+                    </button>
+                    <button id="btnClearPoints" class="btn-zone" onclick="clearCurrentPoints()" disabled>
+                        <span class="material-icons">delete_sweep</span> Effacer Points
+                    </button>
+                    <button id="btnResetZones" class="btn-zone" onclick="resetAllZones()">
+                        <span class="material-icons">delete</span> Effacer Zones
+                    </button>
                 </div>
             </div>
             <div class="view-card">
@@ -358,6 +411,275 @@
         }
 
         setInterval(updateStats, 1000);
+
+        // ========== ZONE DE DESSIN DYNAMIQUE ==========
+        let existingZones = [];
+        let currentPoints = [];
+        let drawMode = false;
+        let mousePos = { x: 0, y: 0 };
+
+        const rawImg = document.getElementById('feed_raw');
+        const zoneCanvas = document.getElementById('zoneCanvas');
+        const zoneCtx = zoneCanvas.getContext('2d');
+
+        function initZoneDrawing() {
+            fetchZones();
+            
+            zoneCanvas.addEventListener('mousedown', onCanvasClick);
+            zoneCanvas.addEventListener('mousemove', onCanvasMouseMove);
+            
+            window.addEventListener('resize', resizeZoneCanvas);
+            
+            rawImg.addEventListener('load', () => {
+                resizeZoneCanvas();
+            });
+            
+            setInterval(resizeZoneCanvas, 1000);
+        }
+
+        async function fetchZones() {
+            try {
+                const response = await fetch('/api/zones');
+                const data = await response.json();
+                if (data.status === 'success') {
+                    existingZones = data.zones;
+                    drawAll();
+                }
+            } catch (e) {
+                console.error("Error fetching zones:", e);
+            }
+        }
+
+        function resizeZoneCanvas() {
+            if (!rawImg || !zoneCanvas) return;
+            
+            const box = getImageContentBox(rawImg);
+            
+            if (zoneCanvas.width !== Math.round(box.width) || zoneCanvas.height !== Math.round(box.height)) {
+                zoneCanvas.width = Math.round(box.width);
+                zoneCanvas.height = Math.round(box.height);
+            }
+            
+            zoneCanvas.style.left = box.x + 'px';
+            zoneCanvas.style.top = box.y + 'px';
+            zoneCanvas.style.width = box.width + 'px';
+            zoneCanvas.style.height = box.height + 'px';
+            
+            drawAll();
+        }
+
+        function getImageContentBox(img) {
+            const natW = img.naturalWidth || 640;
+            const natH = img.naturalHeight || 360;
+            const imgRatio = natW / natH;
+            
+            const containerW = img.clientWidth;
+            const containerH = img.clientHeight;
+            const containerRatio = containerW / containerH;
+            
+            let w = containerW;
+            let h = containerH;
+            let x = 0;
+            let y = 0;
+            
+            if (containerRatio > imgRatio) {
+                w = h * imgRatio;
+                x = (containerW - w) / 2;
+            } else {
+                h = w / imgRatio;
+                y = (containerH - h) / 2;
+            }
+            
+            return {
+                x: img.offsetLeft + x,
+                y: img.offsetTop + y,
+                width: w,
+                height: h
+            };
+        }
+
+        function drawAll() {
+            zoneCtx.clearRect(0, 0, zoneCanvas.width, zoneCanvas.height);
+            
+            const natW = rawImg.naturalWidth || 640;
+            const natH = rawImg.naturalHeight || 360;
+            
+            // 1. Dessiner les zones existantes
+            existingZones.forEach((zone, index) => {
+                if (zone.length === 0) return;
+                
+                zoneCtx.beginPath();
+                zoneCtx.strokeStyle = 'rgba(56, 189, 248, 0.8)';
+                zoneCtx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+                zoneCtx.lineWidth = 2;
+                
+                zone.forEach((pt, i) => {
+                    const x = (pt[0] / natW) * zoneCanvas.width;
+                    const y = (pt[1] / natH) * zoneCanvas.height;
+                    if (i === 0) zoneCtx.moveTo(x, y);
+                    else zoneCtx.lineTo(x, y);
+                });
+                
+                zoneCtx.closePath();
+                zoneCtx.fill();
+                zoneCtx.stroke();
+                
+                // Centroid pour le label
+                if (zone.length > 0) {
+                    let cx = 0, cy = 0;
+                    zone.forEach(pt => { cx += pt[0]; cy += pt[1]; });
+                    cx = (cx / zone.length / natW) * zoneCanvas.width;
+                    cy = (cy / zone.length / natH) * zoneCanvas.height;
+                    
+                    zoneCtx.fillStyle = '#ffffff';
+                    zoneCtx.font = 'bold 11px Outfit, sans-serif';
+                    zoneCtx.textAlign = 'center';
+                    zoneCtx.fillText(`ZONE ${index + 1}`, cx, cy);
+                }
+            });
+            
+            // 2. Dessiner la zone en cours
+            if (currentPoints.length > 0) {
+                zoneCtx.beginPath();
+                zoneCtx.strokeStyle = 'rgba(245, 158, 11, 0.8)';
+                zoneCtx.fillStyle = 'rgba(245, 158, 11, 0.15)';
+                zoneCtx.lineWidth = 2;
+                
+                currentPoints.forEach((pt, i) => {
+                    if (i === 0) zoneCtx.moveTo(pt.x, pt.y);
+                    else zoneCtx.lineTo(pt.x, pt.y);
+                });
+                
+                if (drawMode && mousePos.x !== 0) {
+                    zoneCtx.lineTo(mousePos.x, mousePos.y);
+                }
+                
+                zoneCtx.stroke();
+                
+                // Dessiner les points
+                currentPoints.forEach((pt) => {
+                    zoneCtx.beginPath();
+                    zoneCtx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
+                    zoneCtx.fillStyle = '#f59e0b';
+                    zoneCtx.fill();
+                    zoneCtx.strokeStyle = '#ffffff';
+                    zoneCtx.lineWidth = 1.5;
+                    zoneCtx.stroke();
+                });
+            }
+        }
+
+        function toggleDrawMode() {
+            drawMode = !drawMode;
+            const btn = document.getElementById('btnDrawZone');
+            if (drawMode) {
+                btn.innerHTML = '<span class="material-icons" style="font-size: 1.1rem;">close</span> Annuler';
+                btn.classList.add('btn-zone-active');
+                zoneCanvas.style.pointerEvents = 'auto';
+                zoneCanvas.style.cursor = 'crosshair';
+                currentPoints = [];
+            } else {
+                btn.innerHTML = '<span class="material-icons" style="font-size: 1.1rem;">edit</span> Dessiner Zone';
+                btn.classList.remove('btn-zone-active');
+                zoneCanvas.style.pointerEvents = 'none';
+                zoneCanvas.style.cursor = 'default';
+                currentPoints = [];
+            }
+            
+            document.getElementById('btnSaveZone').disabled = true;
+            document.getElementById('btnClearPoints').disabled = true;
+            drawAll();
+        }
+
+        function onCanvasClick(e) {
+            if (!drawMode) return;
+            
+            const rect = zoneCanvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            currentPoints.push({ x, y });
+            
+            if (currentPoints.length >= 3) {
+                document.getElementById('btnSaveZone').disabled = false;
+            }
+            document.getElementById('btnClearPoints').disabled = false;
+            
+            drawAll();
+        }
+
+        function onCanvasMouseMove(e) {
+            if (!drawMode || currentPoints.length === 0) return;
+            
+            const rect = zoneCanvas.getBoundingClientRect();
+            mousePos.x = e.clientX - rect.left;
+            mousePos.y = e.clientY - rect.top;
+            
+            drawAll();
+        }
+
+        function clearCurrentPoints() {
+            currentPoints = [];
+            document.getElementById('btnSaveZone').disabled = true;
+            document.getElementById('btnClearPoints').disabled = true;
+            drawAll();
+        }
+
+        async function saveCurrentZone() {
+            if (currentPoints.length < 3) return;
+            
+            const natW = rawImg.naturalWidth || 640;
+            const natH = rawImg.naturalHeight || 360;
+            
+            const scaledPoints = currentPoints.map(pt => [
+                Math.round((pt.x / zoneCanvas.width) * natW),
+                Math.round((pt.y / zoneCanvas.height) * natH)
+            ]);
+            
+            const newZonesList = [...existingZones, scaledPoints];
+            
+            try {
+                const response = await fetch('/api/zones', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ zones: newZonesList })
+                });
+                
+                const data = await response.json();
+                if (data.status === 'success') {
+                    existingZones = newZonesList;
+                    toggleDrawMode();
+                    fetchZones();
+                }
+            } catch (e) {
+                console.error("Error saving zone:", e);
+            }
+        }
+
+        async function resetAllZones() {
+            if (!confirm("Voulez-vous vraiment effacer toutes les zones d'alimentation ?")) return;
+            
+            try {
+                const response = await fetch('/api/zones', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ zones: [] })
+                });
+                
+                const data = await response.json();
+                if (data.status === 'success') {
+                    existingZones = [];
+                    currentPoints = [];
+                    if (drawMode) toggleDrawMode();
+                    drawAll();
+                }
+            } catch (e) {
+                console.error("Error resetting zones:", e);
+            }
+        }
+
+        // Démarrage du système de dessin
+        initZoneDrawing();
     </script>
 </body>
 </html>

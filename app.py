@@ -57,6 +57,7 @@ STATE_STYLE = {
 ZONE_1 = np.array([[0, 60], [150, 60], [150, 130], [0, 160]], np.int32).reshape((-1, 1, 2))
 ZONE_2 = np.array([[310, 80], [450, 80], [460, 130], [320, 130]], np.int32).reshape((-1, 1, 2))
 MANUAL_FEEDING_ZONES = [ZONE_1, ZONE_2]
+zones_lock = threading.Lock()
 # ===================================
 
 # Variables globales
@@ -98,11 +99,14 @@ def get_display_id(tid):
             id_mapping[tid] = display_id
         return id_mapping[tid]
 
+# BoT-SORT sans ReID (pas de poids reid chargés en Docker/CPU)
+TRACKER_KWARGS = {'evolve_param_dict': {'with_reid': False}}
+
 # Initialisation modèles
 logger.info("Chargement YOLOv8...")
 model = YOLO(YOLO_MODEL)
 logger.info("Initialisation Tracker...")
-tracker = create_tracker('botsort', None, None, 'cpu', False)
+tracker = create_tracker('botsort', None, None, 'cpu', False, **TRACKER_KWARGS)
 
 # Background Subtractors (Warm-up will happen on the fly or we can skip for now)
 mog2 = cv2.createBackgroundSubtractorMOG2(history=400, varThreshold=40, detectShadows=False)
@@ -409,8 +413,11 @@ def process_frame(frame):
     global ZONE_MASK_GLOBAL
     h, w = frame.shape[:2]
     
-    if ZONE_MASK_GLOBAL is None or ZONE_MASK_GLOBAL.shape[:2] != (h, w):
-        ZONE_MASK_GLOBAL = build_zone_mask(MANUAL_FEEDING_ZONES, (h, w))
+    with zones_lock:
+        if ZONE_MASK_GLOBAL is None or ZONE_MASK_GLOBAL.shape[:2] != (h, w):
+            ZONE_MASK_GLOBAL = build_zone_mask(MANUAL_FEEDING_ZONES, (h, w))
+        current_zones = [z.copy() for z in MANUAL_FEEDING_ZONES]
+        current_zone_mask = ZONE_MASK_GLOBAL.copy()
 
     # --- PIPELINE HYBRIDE ---
     fg_mask = get_fg_mask(frame)
@@ -437,7 +444,7 @@ def process_frame(frame):
     annotated = frame.copy()
 
     # Dessin des zones
-    annotated = draw_zones(annotated, MANUAL_FEEDING_ZONES, ZONE_MASK_GLOBAL)
+    annotated = draw_zones(annotated, current_zones, current_zone_mask)
     
     for track in tracks:
         if len(track) < 7: continue
@@ -454,7 +461,7 @@ def process_frame(frame):
                 src = sname
 
         # Classification
-        in_zone = bbox_in_zone(x1, y1, x2, y2, ZONE_MASK_GLOBAL)
+        in_zone = bbox_in_zone(x1, y1, x2, y2, current_zone_mask)
         
         # Calcul du mouvement local
         roi = fg_mask[max(0,y1):min(h,y2), max(0,x1):min(w,x2)]
@@ -554,9 +561,10 @@ def batch_worker(video_src, is_yt, n_frames=50, step=5):
     
     h_f = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     w_f = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    z_mask = build_zone_mask(MANUAL_FEEDING_ZONES, (h_f, w_f))
+    with zones_lock:
+        z_mask = build_zone_mask(MANUAL_FEEDING_ZONES, (h_f, w_f))
     
-    batch_tracker = create_tracker('botsort', None, None, 'cpu', False)
+    batch_tracker = create_tracker('botsort', None, None, 'cpu', False, **TRACKER_KWARGS)
     results_acc = {} # tid -> {"durations": {"MANGE":0, "ACTIF":0, "IMMOBILE":0}, "ratios": [], "trajectory": []}
 
     i = 0
@@ -732,6 +740,32 @@ def get_stats():
                 "immobile_time": round(info["durations"]["IMMOBILE"], 1)
             })
         return jsonify({"counts": counts, "details": details})
+
+@app.route('/api/zones', methods=['GET', 'POST'])
+def handle_zones():
+    global ZONE_MASK_GLOBAL, MANUAL_FEEDING_ZONES
+    if request.method == 'GET':
+        with zones_lock:
+            zones_data = []
+            for z in MANUAL_FEEDING_ZONES:
+                points = z.reshape(-1, 2).tolist()
+                zones_data.append(points)
+            return jsonify({"status": "success", "zones": zones_data})
+    
+    elif request.method == 'POST':
+        data = request.json or {}
+        zones_input = data.get('zones', [])
+        new_zones = []
+        for pts in zones_input:
+            if len(pts) >= 3:
+                np_pts = np.array(pts, dtype=np.int32).reshape((-1, 1, 2))
+                new_zones.append(np_pts)
+        
+        with zones_lock:
+            MANUAL_FEEDING_ZONES = new_zones
+            ZONE_MASK_GLOBAL = None
+        
+        return jsonify({"status": "success", "message": "Zones mises à jour"})
 
 @app.route('/api/source', methods=['POST'])
 def update_source():
