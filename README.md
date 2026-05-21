@@ -25,10 +25,12 @@ Système de surveillance non-invasive et analyse comportementale des moutons en 
 
 ### via Docker (Recommandé)
 ```bash
-docker-compose up --build
+docker compose up --build app
 ```
-- **Dashboard** : [http://localhost:5000](http://localhost:5000)
-- **Jupyter Lab** : [http://localhost:8888](http://localhost:8888)
+- **Dashboard** : [http://localhost:5003](http://localhost:5003) (port mappé dans `docker-compose.yml`)
+- **Jupyter Lab** (optionnel) : `docker compose up -d jupyter` → [http://localhost:8894](http://localhost:8894)
+
+> **Note build :** `requirements.txt` n’installe que les paquets manquants dans l’image Ultralytics (Flask, BoxMOT, scikit-image, yt-dlp). Les anciennes versions figées (`numpy==1.24.3`, `opencv-python==4.8`, Jupyter dans le même fichier) provoquaient des conflits et des timeouts pip.
 
 ## Structure du Projet
 - `app.py` : Serveur Flask et coeur du traitement vidéo.

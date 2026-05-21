@@ -12,7 +12,9 @@ services:
     security_opt:
       - apparmor:unconfined
   jupyter:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.jupyter
     container_name: sheep_surveillance_notebooks_2
     volumes:
       - .:/workspace
