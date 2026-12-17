@@ -1,5 +1,5 @@
-# Image Ultralytics : ultralytics, torch, opencv-python-headless, numpy déjà installés
-flask==3.0.0
-scikit-image>=0.22.0
-yt-dlp>=2023.12.30
-# boxmot installé dans le Dockerfile avec --no-deps (évite opencv-python en double)
+flask==3.1.2
+waitress==3.0.2
+ultralytics==8.3.228
+opencv-python==4.12.0.88
+lap==0.5.14

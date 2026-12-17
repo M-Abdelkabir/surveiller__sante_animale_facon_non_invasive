@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SheepWatch · Live</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+{% for script in ['shared.js','calibration.js','live.js'] %}<script src="{{ url_for('static', filename=script) }}" defer></script>{% endfor %}
+</head>
+<body>
+<aside class="rail"><a class="brand" href="/"><span class="mark">S</span> SheepWatch</a><nav aria-label="Navigation principale">
+<a href="/live" class="nav active" aria-current="page"><span>◉</span> Tableau de bord Live</a>
+<a href="/analyses#trajectory" class="nav"><span>◎</span> Analyses et trajectoires</a>
+</nav><div class="rail-footer"><span class="dot"></span> Installation locale</div></aside>
+<main>
+<header class="mast"><div><p class="eyebrow">SURVEILLANCE DU TROUPEAU</p><h1>Tableau de bord Live</h1><p>Suivez les déplacements et l’activité autour des deux mangeoires.</p></div><button id="open-setup" class="primary" type="button">Configurer le Live</button></header>
+<div class="session live-session"><span id="status" class="pill" role="status">À l’arrêt</span><span id="live-source">Choisissez une source</span><button id="stop-live" type="button" disabled>Arrêter</button></div>
+<p id="notice" role="status" hidden></p>
+<div id="live-counts" class="metrics">
+{% for key,name in [('mange','Mange (estimé)'),('actif','Actif'),('immobile','Immobile'),('unknown','Indéterminé')] %}<article><span><i class="state-dot {{ key }}"></i> {{ name }}</span><strong id="count-{{ key }}">—</strong></article>{% endfor %}
+</div>
+<div class="workbench live-workbench">
+<section class="panel scene"><div class="panel-head"><div><h2>Vidéo annotée</h2><p id="live-mode">Caméra du navigateur ou relecture à vitesse réelle</p></div><span class="pill" id="live-time">—</span></div>
+<div class="monitor"><img id="live-frame" alt="Image de la caméra du troupeau" hidden><div id="live-overlay" class="image-overlay" aria-hidden="true"></div><div id="live-empty" class="monitor-empty"><p>Aucune image reçue</p><button id="start-demo" class="primary" type="button">Configurer la vidéo de démonstration</button></div></div>
+{% include 'legend.html' %}
+</section>
+<section class="panel"><div class="panel-head"><div><h2>Pistes visibles</h2><p>Numéros de 1 à 40, attribués aux pistes suivies.</p></div><span id="live-visible" class="pill">—</span></div><div id="live-tracks" class="live-tracks"></div><p class="panel-note">« Mange » signale une présence stable et prolongée près d’une mangeoire. La revue vidéo permet de vérifier une prise visible.</p></section>
+</div>
+</main>
+{% with live_mode=true %}{% include 'calibration.html' %}{% endwith %}
+</body></html>

@@ -1,0 +1,11 @@
+<dialog id="setup" aria-labelledby="setup-title">
+  <form id="configuration">
+    <div class="panel-head"><div><h2 id="setup-title">{{ 'Configurer le Live' if live_mode else 'Nouvelle analyse' }}</h2><p>Calibrez les mangeoires pour le cadrage choisi.</p></div><button id="close-setup" type="button" aria-label="Fermer">×</button></div>
+    <label for="source">Source</label><select id="source" required></select>
+    <div class="range"><label>Début vidéo (s)<input id="start" type="number" value="0" min="0" max="86400" step="0.1" required></label>{% if not live_mode %}<label>Durée (s)<input id="duration" type="number" value="30" min="5" max="600" step="0.1" required></label>{% endif %}</div>
+    <div class="zone-controls" role="group" aria-label="Mangeoire à tracer"><button type="button" data-feeder="0" aria-pressed="true">Mangeoire 1</button><button type="button" data-feeder="1" aria-pressed="false">Mangeoire 2</button><button type="button" id="clear-zone">Effacer la zone sélectionnée</button></div>
+    <p>Tracez la zone au sol en faisant glisser le pointeur ou avec deux clics sur les coins opposés. Choisissez ensuite l’autre mangeoire.</p>
+    <div id="calibration" class="monitor"><video id="preview" muted preload="auto" playsinline></video><img id="camera-preview" alt="Aperçu de la caméra" hidden><div id="calibration-layer"></div><p id="calibration-placeholder" hidden></p></div>
+    <div class="setup-actions"><p id="setup-message" role="status"></p><button class="primary" type="submit">{{ 'Démarrer le Live' if live_mode else 'Lancer l’analyse' }}</button></div>
+  </form>
+</dialog>

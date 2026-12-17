@@ -1,31 +1,20 @@
-FROM ultralytics/ultralytics:latest-cpu
+FROM python:3.12-slim
 
-WORKDIR /workspace
+WORKDIR /opt/sheepwatch
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_DEFAULT_TIMEOUT=150 PIP_RETRIES=6 HOST=0.0.0.0 \
+    SHEEPWATCH_DATA=/media SHEEPWATCH_STATE=/state YOLO_CONFIG_DIR=/state/ultralytics
 
-ENV PIP_DEFAULT_TIMEOUT=600 \
-    PIP_RETRIES=10
-
-RUN apt-get update && apt-get install -y \
-    libgl1-mesa-glx \
-    libglib2.0-0 \
-    ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
-
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 && \
+    rm -rf /var/lib/apt/lists/* && useradd --create-home --uid 10001 sheepwatch && mkdir /state && chown sheepwatch /state
 COPY requirements.txt .
-# boxmot --no-deps : opencv-headless déjà fourni par ultralytics (évite ~70 Mo + conflits)
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt && \
-    pip install --no-cache-dir --no-deps "boxmot>=10.0.1" && \
-    pip install --no-cache-dir \
-        "filterpy>=1.4.5" "ftfy>=6.1.3" "gdown>=5.1.0" "lapx>=0.5.5" \
-        "pandas>=2.0.0" "regex>=2024.0.0" "rich>=13.0.0" \
-        "scikit-learn>=1.3.0" "yacs>=0.1.8"
+    pip install --no-cache-dir --resume-retries 8 --index-url https://download.pytorch.org/whl/cpu torch==2.16.0 torchvision==0.29.2 && \
+    pip install --no-cache-dir -r requirements.txt
+COPY app.py feeding.py live.py tracking.py yolov8n-seg.pt ./
+COPY templates/ templates/
+COPY static/ static/
 
-RUN mkdir -p data notebooks templates
-
-COPY app.py .
-COPY templates/ ./templates/
-
+USER sheepwatch
 EXPOSE 5000
-
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s CMD python -c "from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/healthz', timeout=3)"
 CMD ["python", "app.py"]
